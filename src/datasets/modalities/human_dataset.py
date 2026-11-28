@@ -1,4 +1,6 @@
 from pathlib import Path
+from types import SimpleNamespace
+import warnings
 from typing import Any, Dict, Tuple
 
 import numpy as np
@@ -46,10 +48,25 @@ class HumanDataset(Dataset):
         self.tmrrifke_mean = torch.load(standardization["tmr_rifke"]["mean_path"])
         self.tmrrifke_std = torch.load(standardization["tmr_rifke"]["std_path"])
 
-        self.body_model = build_layer(**kwargs["smpl_kwargs"])
-        self.body_model.eval()
-        for p in self.body_model.parameters():
-            p.requires_grad = False
+        # The SMPL-H body model is only needed to build meshes for rendering: load it
+        # lazily so that training / generation / evaluation work without it.
+        self.smpl_kwargs = kwargs["smpl_kwargs"]
+        self._body_model = None
+        self._body_model_missing = False
+
+    @property
+    def body_model(self):
+        if self._body_model is None and not self._body_model_missing:
+            try:
+                self._body_model = build_layer(**self.smpl_kwargs)
+            except (AssertionError, FileNotFoundError, OSError) as e:
+                self._body_model_missing = True
+                warnings.warn(f"SMPL-H body model unavailable ({e}); falling back to skeletons.")
+                return None
+            self._body_model.eval()
+            for p in self._body_model.parameters():
+                p.requires_grad = False
+        return self._body_model
 
     def __len__(self):
         return len(self.sample_ids)
@@ -61,12 +78,13 @@ class HumanDataset(Dataset):
         self, human_feature: TensorType["num_frames", "num_feats"]
     ) -> SMPLXOutput:
         human_raw = human_feature.clone()
-        self.body_model.to(human_raw.device)
-
         human_raw *= self.feat_std.to(human_raw.device)
         human_raw += self.feat_mean.to(human_raw.device)
 
         smpl_joints, smpl_poses = smplrifkefeats_to_smpldata(human_raw)
+        if self.body_model is None:  # no SMPL-H files: return the skeleton only
+            return SimpleNamespace(vertices=None, joints=smpl_joints, faces=None)
+        self.body_model.to(human_raw.device)
         bodymodel_out = smpldata_to_bodymodel(self.body_model, smpl_joints, smpl_poses)
         bodymodel_out.faces = torch.from_numpy(self.body_model.faces).to(
             human_raw.device

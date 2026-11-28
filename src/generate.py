@@ -8,7 +8,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from utils.random_utils import set_random_seed
-from utils.rendering_utils import smpl_to_mp4
+from utils.rendering_utils import body_to_mp4
 
 torch.set_float32_matmul_precision("medium")
 
@@ -28,7 +28,9 @@ def main(config: DictConfig) -> Optional[float]:
     diffuser.ema.initted = torch.empty(()).to(diffuser.ema.initted)
     diffuser.ema.step = torch.empty(()).to(diffuser.ema.initted)
 
-    checkpoint = torch.load(config.checkpoint_path, map_location=torch.device("cpu"))
+    checkpoint = torch.load(
+        config.checkpoint_path, map_location=torch.device("cpu"), weights_only=False
+    )  # course checkpoints embed OmegaConf objects (PyTorch>=2.6 default refuses them)
     state_dict = {k: v for k, v in checkpoint["state_dict"].items() if "tmr" not in k}
     diffuser.load_state_dict(state_dict, strict=False)
     diffuser.tmr.load_checkpoints()
@@ -52,7 +54,7 @@ def main(config: DictConfig) -> Optional[float]:
 
     sampler_name = config.diffuser.test_sampler.name
     module_name = config.diffuser.network.module.name
-    smpl_to_mp4(smpl_output.vertices, f"generation_{sampler_name}_{module_name}.mp4")
+    body_to_mp4(smpl_output, f"generation_{sampler_name}_{module_name}.mp4")
     print(f"\nCaption:\n{caption[0]}")
 
 

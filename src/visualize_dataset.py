@@ -27,9 +27,11 @@ import trimesh
 from utils.rifke_utils import smplrifkefeats_to_smpldata
 
 FPS = 20
-PARENTS = [-1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 12, 13, 14, 16, 17, 18, 19, 20, 21]
-LEFT = {1, 4, 7, 10, 13, 16, 18, 20, 22}
-RIGHT = {2, 5, 8, 11, 14, 17, 19, 21, 23}
+# SMPL body kinematic tree (22 joints). Indices 22-23 of the decoded joints are
+# SMPL-H left-hand finger joints, so they are not drawn.
+PARENTS = [-1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 12, 13, 14, 16, 17, 18, 19]
+LEFT = {1, 4, 7, 10, 13, 16, 18, 20}
+RIGHT = {2, 5, 8, 11, 14, 17, 19, 21}
 COLORS = {"left": [47, 111, 214, 255], "right": [224, 102, 47, 255], "spine": [54, 65, 77, 255]}
 
 # ------------------------------------------------------------------------------------- #
@@ -57,7 +59,7 @@ def load_joints(data_dir: Path, sample_id: str) -> np.ndarray:
 
 def skeleton_mesh(frame: np.ndarray) -> trimesh.Trimesh:
     parts = []
-    for j in range(1, 24):
+    for j in range(1, len(PARENTS)):
         a, b = frame[PARENTS[j]], frame[j]
         if np.linalg.norm(b - a) < 1e-4:
             continue
@@ -65,7 +67,7 @@ def skeleton_mesh(frame: np.ndarray) -> trimesh.Trimesh:
         bone = trimesh.creation.cylinder(radius=0.022, segment=[a, b], sections=12)
         bone.visual.vertex_colors = COLORS[side]
         parts.append(bone)
-    for j in range(24):
+    for j in range(len(PARENTS)):
         ball = trimesh.creation.icosphere(subdivisions=1, radius=0.09 if j == 15 else 0.03)
         ball.apply_translation(frame[j])
         ball.visual.vertex_colors = COLORS["spine"]

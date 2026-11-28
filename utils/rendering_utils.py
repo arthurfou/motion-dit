@@ -420,3 +420,15 @@ def render_frames(
 def smpl_to_mp4(vertices: SMPL, out_path: Path):
     frames = render_frames(vertices, 368, 368, None)
     imageio.mimwrite(out_path, frames.astype(np.uint8), fps=30)
+
+
+def body_to_mp4(body_output, out_path) -> None:
+    """Render an SMPL mesh if available, otherwise a skeleton (no SMPL-H needed)."""
+    if getattr(body_output, "vertices", None) is not None:
+        smpl_to_mp4(body_output.vertices, out_path)
+        return
+    from src.visualize_dataset import render_mp4
+
+    joints = body_output.joints.detach().cpu().numpy()[:, :24].copy()
+    joints[:, :, :2] -= joints[0, 0, :2]
+    render_mp4(joints, str(out_path))

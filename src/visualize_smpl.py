@@ -5,7 +5,7 @@ from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
 import torch
 
-from utils.rendering_utils import smpl_to_mp4
+from utils.rendering_utils import body_to_mp4
 
 torch.set_float32_matmul_precision("medium")
 
@@ -26,7 +26,7 @@ def main(config: DictConfig) -> Optional[float]:
     print(f"Number of features d: {num_feats}")
 
     smpl_output = dataset.get_body(human_feat[sample["padding_mask"].to(bool)])
-    smpl_to_mp4(smpl_output.vertices, "smpl.mp4")
+    body_to_mp4(smpl_output, "smpl.mp4")
     print(f"\nCaption:\n{sample['caption_raw']['caption']}")
 
 
